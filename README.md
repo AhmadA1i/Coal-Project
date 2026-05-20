@@ -2,6 +2,10 @@
 
 A DOS brick-breaker game written in x86 Assembly.
 
+# Group Members
+- Ahmad Ali
+- Maryam Zahid
+
 ## Overview
 
 This project implements an arcade-style brick breaker with:
@@ -50,7 +54,3 @@ The source uses COM-style DOS layout (`org 0x0100`), so a typical workflow is:
    - `nasm -f bin game.asm -o game.com`
 3. Run in a DOS environment/emulator (for example DOSBox):
    - `game.com`
-
-## Notes
-
-- This repository currently contains only the Assembly source file and no automated test/lint configuration.
