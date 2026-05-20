@@ -14,7 +14,7 @@ This project implements an arcade-style brick breaker with:
 - game over and win screens with ASCII art
 
 The game logic is in:
-- `/home/runner/work/Coal-Project/Coal-Project/game.asm.txt`
+- `game.asm.txt`
 
 ## Controls
 
