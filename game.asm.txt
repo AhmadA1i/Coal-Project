@@ -1,0 +1,1852 @@
+[org 0x0100]
+jmp start
+
+art db '  $$$$$$\   $$$$$$\  $$\      $$\ $$$$$$$$\ ', 0Ah
+    db ' $$  __$$\ $$  __$$\ $$$\    $$$ |$$  _____|', 0Ah
+    db ' $$ /  \__|$$ /  $$ |$$$$\  $$$$ |$$ |      ', 0Ah
+    db ' $$ |$$$$\ $$$$$$$$ |$$\$$\$$ $$ |$$$$$\    ', 0Ah
+    db ' $$ |\_$$ |$$  __$$ |$$ \$$$  $$ |$$  __|   ', 0Ah
+    db ' $$ |  $$ |$$ |  $$ |$$ |\$  /$$ |$$ |      ', 0Ah
+    db ' \$$$$$$  |$$ |  $$ |$$ | \_/ $$ |$$$$$$$$\ ', 0Ah
+    db '  \______/ \__|  \__|\__|     \__|\________|', 0Ah
+    db 0
+
+end_art db '  $$$$$$\  $$\    $$\ $$$$$$$$\ $$$$$$$\  ', 0Ah
+        db ' $$  __$$\ $$ |   $$ |$$  _____|$$  __$$\ ', 0Ah
+        db ' $$ /  $$ |$$ |   $$ |$$ |      $$ |  $$ |', 0Ah
+        db ' $$ |  $$ |\$$\  $$  |$$$$$\    $$$$$$$  |', 0Ah
+        db ' $$ |  $$ | \$$\$$  / $$  __|   $$  __$$< ', 0Ah
+        db ' $$ |  $$ |  \$$$  /  $$ |      $$ |  $$ |', 0Ah
+        db '  $$$$$$  |   \$  /   $$$$$$$$\ $$ |  $$ |', 0Ah
+        db '  \______/     \_/    \________|\__|  \__|', 0Ah
+        db 0
+
+win_art db ' $$\     $$\  $$$$$$\  $$\   $$\       $$\      $$\ $$$$$$\ $$\   $$\ $$\ ', 0Ah
+        db ' \$$\   $$  |$$  __$$\ $$ |  $$ |      $$ | $\  $$ |\_$$  _|$$$\  $$ |$$ |', 0Ah
+        db '  \$$\ $$  / $$ /  $$ |$$ |  $$ |      $$ |$$$\ $$ |  $$ |  $$$$\ $$ |$$ |', 0Ah
+        db '   \$$$$  /  $$ |  $$ |$$ |  $$ |      $$ $$ $$\$$ |  $$ |  $$ $$\$$ |$$ |', 0Ah
+        db '    \$$  /   $$ |  $$ |$$ |  $$ |      $$$$  _$$$$ |  $$ |  $$ \$$$$ |\__|', 0Ah
+        db '     $$ |    $$ |  $$ |$$ |  $$ |      $$$  / \$$$ |  $$ |  $$ |\$$$ |    ', 0Ah
+        db '     $$ |     $$$$$$  |\$$$$$$  |      $$  /   \$$ |$$$$$$\ $$ | \$$ |$$\ ', 0Ah
+        db '     \__|     \______/  \______/       \__/     \__|\______|\__|  \__|\__|', 0Ah
+        db 0
+
+brick_line:   db 0xDB,0xDB,0xDB,0xDB,0xDB,0xDB,0xDB,0xDB
+
+lives_text:   db 'Lives: '
+score_text:   db 'Score: 0    '
+
+menu_title db '         W E L C O M E   T O   T H E   G A M E         ', 0
+menu_opt1  db '                    1. Start Game                      ', 0
+menu_opt2  db '                    2. Rules                           ', 0
+menu_opt3  db '                    3. Exit                            ', 0
+
+rules_title db '              G A M E   R U L E S                          ',0
+
+rule1 db     '  *  Use LEFT/RIGHT arrow keys to move the paddle   ',0
+rule2 db     '  *  Break all bricks to win the game               ',0
+rule3 db     '  *  Ball bounces off paddle, walls, and bricks     ',0
+rule4 db     '  *  Dont let the ball fall below paddle            ',0
+rule5 db     '  *  You have 3 lives manage them carefully         ',0
+rule6 db     '  *  Score increases with every brick destroyed     ',0
+
+rule7 db     '                                                    ',0
+rule8 db     '       Press any key to return to the menu          ',0
+
+startmsg db '        Game starting... Get ready!',0
+exitmsg  db '        Goodbye! Thanks for playing!',0
+endmsg   db '        GAME OVER! Press any key...',0
+winmsg   db '        YOU WIN! Final Score: ',0
+
+start_row db 2
+start_col db 17
+
+; Paddle variables
+paddle_row    db 22
+paddle_col    db 36
+paddle_length db 10
+paddle_char   db 0xDB
+oldisr        dd 0
+
+; Ball variables
+ball_row      db 15
+ball_col      db 40
+ball_dx       db 1          ; Direction: 1=right, -1=left
+ball_dy       db 1          ; Direction: 1=down, -1=up
+ball_char     db 0x07       ; Ball character (bullet point)
+
+; Game variables
+lives         db 3
+score         dw 0
+game_running  db 0
+delay_counter dw 0
+
+; Brick array (4 rows x 8 columns = 32 bricks, 1=exists, 0=destroyed)
+bricks        db 1,1,1,1,1,1,1,1  ; Row 1
+              db 1,1,1,1,1,1,1,1  ; Row 2
+              db 1,1,1,1,1,1,1,1  ; Row 3
+              db 1,1,1,1,1,1,1,1  ; Row 4
+
+; Brick positions (row, col for each brick)
+brick_rows    db 2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3,4,4,4,4,4,4,4,4,5,5,5,5,5,5,5,5
+brick_cols    db 3,12,21,30,39,48,57,66,6,15,24,33,42,51,60,69,3,12,21,30,39,48,57,66,6,15,24,33,42,51,60,69
+
+; New variables for features
+highscore       dw 0
+highscore_file  db 'hiscore.dat', 0
+level           db 1
+ball_speed_delay dw 0xFFFF
+powerup_active  db 0
+powerup_row     db 0
+powerup_col     db 0
+powerup_type    db 0
+score_multiplier db 1
+paddle_original_len db 10
+highscore_text  db 'Hi-Score: 0     '
+level_text      db 'Lvl: 1 '
+file_handle     dw 0
+
+clrscr:
+    push es
+    push ax
+    push di
+    mov ax, 0xb800
+    mov es, ax
+    mov di, 0
+nextloc:
+    mov word [es:di], 0x0720
+    add di, 2
+    cmp di, 4000
+    jne nextloc
+    pop di
+    pop ax
+    pop es
+    ret
+;Left and right sidebars
+draw_sidebars:
+    push ax
+    push bx
+    push cx
+    push dx
+    push di
+    push es
+    mov ax, 0B800h
+    mov es, ax
+    mov di, 0
+    mov cx, 25
+left_sidebar:
+    push cx
+    mov cx, 10
+    mov al, 176
+    mov ah, 0x06 ;Brown color
+left_loop:
+    mov [es:di], ax
+    add di, 2
+    loop left_loop
+    add di, 140
+    pop cx
+    loop left_sidebar
+    mov di, 20
+    mov cx, 25
+right_sidebar:
+    push cx
+    mov cx, 10
+    mov al, 176
+    mov ah, 0x08 ;Dark Gray color
+right_loop:
+    mov [es:di], ax
+    add di, 2
+    loop right_loop
+    add di, 140
+    pop cx
+    loop right_sidebar
+    pop es
+    pop di
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
+
+draw_center_bg:
+    push ax
+    push bx
+    push cx
+    push dx
+    push di
+    push es
+    mov ax, 0B800h
+    mov es, ax
+    mov di, 160
+    mov cx, 23  ; 23 rows
+center_bg:
+    push cx
+    mov cx, 80
+    mov al, ' '
+    mov ah, 0x07
+center_loop:
+    mov [es:di], ax
+    add di, 2
+    loop center_loop
+    pop cx
+    loop center_bg
+    pop es
+    pop di
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
+
+draw_bg_pattern:
+    call draw_sidebars
+    call draw_center_bg
+    ret
+; Print string at cursor position
+printstr_at:
+    push ax
+    push bx
+    push cx
+    push dx
+    mov ah, 02h
+    mov bh, 0
+    int 10h
+loop_str:
+    lodsb
+    cmp al, 0
+    je done_str
+    mov ah, 09h
+    mov bh, 0
+    mov cx, 1
+    int 10h
+    inc dl
+    mov ah, 02h
+    int 10h
+    jmp loop_str
+done_str:
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
+;Print Pattern with color Cycling
+printpattern:
+    push bp
+    mov bp, sp
+    push ax
+    push bx
+    push cx
+    push dx
+    push si
+    push di
+    push es
+    mov ax, 0B800h
+    mov es, ax
+    mov si, [bp+4]
+    mov dl, [start_row]
+    mov bp, 0
+calc_pos:
+    mov al, dl
+    xor ah, ah
+    mov bl, 80
+    mul bl
+    mov bx, ax
+    mov al, [start_col]
+    xor ah, ah
+    add bx, ax
+    shl bx, 1
+    mov di, bx
+loop_pattern:
+    lodsb
+    cmp al, 0
+    je done_pattern
+    cmp al, 0Ah
+    je newline
+    mov ah, 0x06
+    cmp bp, 0
+    je write_char
+    cmp bp, 1
+    je color1
+    cmp bp, 2
+    je color2
+    cmp bp, 3
+    je color3
+    cmp bp, 4
+    je color4
+    cmp bp, 5
+    je color5
+    cmp bp, 6
+    je color6
+    jmp color7
+color1:
+    mov ah, 0x08
+    jmp write_char
+color2:
+    mov ah, 0x07
+    jmp write_char
+color3:
+    mov ah, 0x0F
+    jmp write_char
+color4:
+    mov ah, 0x06
+    jmp write_char
+color5:
+    mov ah, 0x08
+    jmp write_char
+color6:
+    mov ah, 0x07
+    jmp write_char
+color7:
+    mov ah, 0x0F
+write_char:
+    mov [es:di], ax
+    add di, 2
+    jmp loop_pattern
+newline:
+    inc dl
+    inc bp
+    jmp calc_pos
+done_pattern:
+    pop es
+    pop di
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    pop bp
+    ret 2
+;Print string in video memory
+print_string:
+    push bp
+    mov bp, sp
+    push es
+    push ax
+    push bx
+    push cx
+    push di
+    push si
+    mov ax, 0xb800
+    mov es, ax
+    mov ax, [bp+4]
+    mov bx, 80
+    mul bx
+    add ax, [bp+6]
+    shl ax, 1
+    mov di, ax
+    mov si, [bp+8]
+    mov cx, [bp+10]  ;cx=length
+    mov ah, [bp+12]
+print_loop:
+    mov al, [si]
+    mov [es:di], ax
+    add di, 2
+    inc si
+    loop print_loop
+    pop si
+    pop di
+    pop cx
+    pop bx
+    pop ax
+    pop es
+    pop bp
+    ret 10
+; Draw a thick border around the entire screen
+draw_border:
+    push es
+    push ax
+    push cx
+    push di
+    mov ax, 0xb800
+    mov es, ax
+    mov di, 0
+    mov ah, 0x07
+    mov al, 0xDB
+    mov cx, 80
+top_border:
+    mov [es:di], ax
+    add di, 2
+    loop top_border
+    mov di, 3840
+    mov ah, 0x07
+    mov al, 0xDB
+    mov cx, 80
+bottom_border:
+    mov [es:di], ax
+    add di, 2
+    loop bottom_border
+    mov cx, 23
+    mov di, 160
+side_loop:
+    push cx
+    mov ah, 0x07
+    mov al, 0xDB
+    mov [es:di], ax
+    mov [es:di+2], ax
+    mov ax, di
+    add ax, 156
+    push di
+    mov di, ax
+    mov ah, 0x07
+    mov al, 0xDB
+    mov [es:di], ax
+    mov [es:di+2], ax
+    pop di
+    add di, 160
+    pop cx
+    loop side_loop
+    pop di
+    pop cx
+    pop ax
+    pop es
+    ret
+; Print a single brick at given row and column
+print_brick:
+    push bp
+    mov bp, sp
+    push es
+    push ax
+    push bx
+    push cx
+    push di
+    push si
+    mov ax, 0xb800
+    mov es, ax
+    mov ax, [bp+4]
+    mov bx, 80
+    mul bx
+    add ax, [bp+6]
+    shl ax, 1
+    mov di, ax
+    mov ah, [bp+8]
+    mov si, brick_line
+    mov cx, 8
+line1:
+    mov al, [si]
+    mov [es:di], ax
+    add di, 2
+    inc si
+    loop line1
+    pop si
+    pop di
+    pop cx
+    pop bx
+    pop ax
+    pop es
+    pop bp
+    ret 6
+
+draw_all_bricks:
+    push ax
+    push bx
+    push cx
+    push dx
+	; Row 1: 8 bricks starting at (row=2, col=3)
+    mov dx, 2
+    mov cx, 3
+    mov bx, 8
+    mov al, 0
+row1_loop:
+    push bx
+    push cx
+    push dx
+    cmp al, 0
+    je use_color1_r1
+    cmp al, 1
+    je use_color2_r1
+    cmp al, 2
+    je use_color3_r1
+    push word 0x0006
+    jmp print_row1
+use_color1_r1:
+    push word 0x0007
+    jmp print_row1
+use_color2_r1:
+    push word 0x0008
+    jmp print_row1
+use_color3_r1:
+    push word 0x000F
+print_row1:
+    push cx
+    push dx
+    call print_brick
+    pop dx
+    pop cx
+    inc al
+    and al, 3
+    add cx, 9
+    pop bx
+    dec bx
+    jnz row1_loop
+	 ; Row 2: bricks starting at (row=3, col=6)
+    mov dx, 3
+    mov cx, 6
+    mov bx, 8
+    mov al, 0
+row2_loop:
+    push bx
+    push cx
+    push dx
+    cmp al, 0
+    je use_color1_r2
+    cmp al, 1
+    je use_color2_r2
+    cmp al, 2
+    je use_color3_r2
+    push word 0x0008
+    jmp print_row2
+use_color1_r2:
+    push word 0x000F
+    jmp print_row2
+use_color2_r2:
+    push word 0x0006
+    jmp print_row2
+use_color3_r2:
+    push word 0x0007
+print_row2:
+    push cx
+    push dx
+    call print_brick
+    pop dx
+    pop cx
+    inc al
+    and al, 3
+    add cx, 9
+    pop bx
+    dec bx
+    jnz row2_loop
+    ;Row 3: bricks starting at (row=4, col=3)
+    mov dx, 4
+    mov cx, 3
+    mov bx, 8
+    mov al, 0
+row3_loop:
+    push bx
+    push cx
+    push dx
+    cmp al, 0
+    je use_color1_r3
+    cmp al, 1
+    je use_color2_r3
+    cmp al, 2
+    je use_color3_r3
+    push word 0x0006
+    jmp print_row3
+use_color1_r3:
+    push word 0x0007
+    jmp print_row3
+use_color2_r3:
+    push word 0x0008
+    jmp print_row3
+use_color3_r3:
+    push word 0x000F
+print_row3:
+    push cx
+    push dx
+    call print_brick
+    pop dx
+    pop cx
+    inc al
+    and al, 3
+    add cx, 9
+    pop bx
+    dec bx
+    jnz row3_loop
+	
+		 
+    ; Row 4: bricks starting at (row=5, col=6) 
+    mov dx, 5
+    mov cx, 6
+    mov bx, 8
+    mov al, 0
+row4_loop:
+    push bx
+    push cx
+    push dx
+    cmp al, 0
+    je use_color1_r4
+    cmp al, 1
+    je use_color2_r4
+    cmp al, 2
+    je use_color3_r4
+    push word 0x0008
+    jmp print_row4
+use_color1_r4:
+    push word 0x000F
+    jmp print_row4
+use_color2_r4:
+    push word 0x0006
+    jmp print_row4
+use_color3_r4:
+    push word 0x0007
+print_row4:
+    push cx
+    push dx
+    call print_brick
+    pop dx
+    pop cx
+    inc al
+    and al, 3
+    add cx, 9
+    pop bx
+    dec bx
+    jnz row4_loop
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
+
+; Update HUD with current lives and score
+update_hud:
+    push ax
+    push bx
+    push cx
+    push dx
+    push si
+    push di
+    push es
+    
+    ; Update lives display
+    mov ax, 0xb800
+    mov es, ax
+    mov al, [lives]
+    add al, '0'
+    mov di, (0*160 + 8*2)
+    mov ah, 0x70
+    mov [es:di], ax
+    
+    ; Update Level display
+    mov al, [level]
+    add al, '0'
+    mov di, (0*160 + 25*2)
+    mov ah, 0x70
+    mov [es:di], ax
+    
+    ; Update High Score display
+    mov ax, [highscore]
+    mov bx, 10
+    mov cx, 0
+convert_hs:
+    xor dx, dx
+    div bx
+    push dx
+    inc cx
+    test ax, ax
+    jnz convert_hs
+    
+    mov di, (0*160 + 45*2)
+print_hs_digits:
+    pop ax
+    add al, '0'
+    mov ah, 0x70
+    mov [es:di], ax
+    add di, 2
+    loop print_hs_digits
+    
+    ; Update score display
+    mov ax, [score]
+    mov bx, 10
+    mov cx, 0
+convert_score:
+    xor dx, dx
+    div bx
+    push dx
+    inc cx
+    test ax, ax
+    jnz convert_score
+    
+    mov di, (0*160 + 70*2)
+print_score_digits:
+    pop ax
+    add al, '0'
+    mov ah, 0x70
+    mov [es:di], ax
+    add di, 2
+    loop print_score_digits
+    
+    pop es
+    pop di
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
+
+draw_hud:
+    push ax
+    push word 0x70
+    push word 7
+    push word lives_text
+    push word 1
+    push word 0
+    call print_string
+    
+    push word 0x70
+    push word 5
+    push word level_text
+    push word 20
+    push word 0
+    call print_string
+    
+    push word 0x70
+    push word 10
+    push word highscore_text
+    push word 35
+    push word 0
+    call print_string
+    
+    push word 0x70
+    push word 12
+    push word score_text
+    push word 63
+    push word 0
+    call print_string
+    pop ax
+    ret
+
+; Draw paddle at current position
+draw_paddle:
+    push es
+    push ax
+    push bx
+    push cx
+    push di
+    
+    mov ax, 0xb800
+    mov es, ax
+    
+    mov al, [paddle_row]
+    xor ah, ah
+    mov bl, 80
+    mul bl
+    mov bx, ax
+    mov al, [paddle_col]
+    xor ah, ah
+    add bx, ax
+    shl bx, 1
+    mov di, bx
+    
+    mov al, [paddle_char]
+    mov ah, 0x0F
+    mov cl, [paddle_length]
+    xor ch, ch
+draw_paddle_loop:
+    mov [es:di], ax
+    add di, 2
+    loop draw_paddle_loop
+    
+    pop di
+    pop cx
+    pop bx
+    pop ax
+    pop es
+    ret
+
+; Erase paddle
+erase_paddle:
+    push es
+    push ax
+    push bx
+    push cx
+    push di
+    
+    mov ax, 0xb800
+    mov es, ax
+    
+    mov al, [paddle_row]
+    xor ah, ah
+    mov bl, 80
+    mul bl
+    mov bx, ax
+    mov al, [paddle_col]
+    xor ah, ah
+    add bx, ax
+    shl bx, 1
+    mov di, bx
+    
+    mov ax, 0x0720
+    mov cl, [paddle_length]
+    xor ch, ch
+erase_paddle_loop:
+    mov [es:di], ax
+    add di, 2
+    loop erase_paddle_loop
+    
+    pop di
+    pop cx
+    pop bx
+    pop ax
+    pop es
+    ret
+
+; Draw ball
+draw_ball:
+    push es
+    push ax
+    push bx
+    push di
+    
+    mov ax, 0xb800
+    mov es, ax
+    
+    mov al, [ball_row]
+    xor ah, ah
+    mov bl, 80
+    mul bl
+    mov bx, ax
+    mov al, [ball_col]
+    xor ah, ah
+    add bx, ax
+    shl bx, 1
+    mov di, bx
+    
+    mov al, [ball_char]
+    mov ah, 0x0E
+    mov [es:di], ax
+    
+    pop di
+    pop bx
+    pop ax
+    pop es
+    ret
+
+; Erase ball
+erase_ball:
+    push es
+    push ax
+    push bx
+    push di
+    
+    mov ax, 0xb800
+    mov es, ax
+    
+    mov al, [ball_row]
+    xor ah, ah
+    mov bl, 80
+    mul bl
+    mov bx, ax
+    mov al, [ball_col]
+    xor ah, ah
+    add bx, ax
+    shl bx, 1
+    mov di, bx
+    
+    mov ax, 0x0720
+    mov [es:di], ax
+    
+    pop di
+    pop bx
+    pop ax
+    pop es
+    ret
+
+; Play sound (frequency in BX, duration in CX)
+play_sound:
+    push ax
+    push bx
+    push cx
+    push dx
+    
+    mov al, 0xB6
+    out 0x43, al
+    
+    mov ax, bx
+    out 0x42, al
+    mov al, ah
+    out 0x42, al
+    
+    in al, 0x61
+    or al, 0x03
+    out 0x61, al
+    
+    ; Delay
+sound_delay:
+    push cx
+    mov cx, 0xFFFF
+sound_inner:
+    loop sound_inner
+    pop cx
+    loop sound_delay
+    
+    in al, 0x61
+    and al, 0xFC
+    out 0x61, al
+    
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
+
+; Sound effects
+sound_paddle:
+    push bx
+    push cx
+    mov bx, 800
+    mov cx, 2
+    call play_sound
+    pop cx
+    pop bx
+    ret
+
+sound_brick:
+    push bx
+    push cx
+    mov bx, 1200
+    mov cx, 1
+    call play_sound
+    pop cx
+    pop bx
+    ret
+
+sound_lose_life:
+    push bx
+    push cx
+    mov bx, 400
+    mov cx, 5
+    call play_sound
+    pop cx
+    pop bx
+    ret
+
+; Check collision with bricks
+check_brick_collision:
+    push ax
+    push bx
+    push cx
+    push dx
+    push si
+    
+    mov si, 0
+    mov cx, 32
+    
+check_brick_loop:
+    mov al, [bricks + si]
+    cmp al, 0
+    jne check_row_match
+    jmp next_brick
+    
+check_row_match:
+    mov al, [brick_rows + si]
+    mov bl, [ball_row]
+    cmp al, bl
+    je check_col_match
+    jmp next_brick
+    
+check_col_match:
+    mov al, [brick_cols + si]
+    mov bl, [ball_col]
+    
+    cmp bl, al
+    jge check_col_upper
+    jmp next_brick
+    
+check_col_upper:
+    add al, 7
+    cmp bl, al
+    jle collision_detected
+    jmp next_brick
+    
+collision_detected:
+    ; Collision detected!
+    mov byte [bricks + si], 0
+    
+    ; Erase brick
+    push si
+    mov al, [brick_cols + si]
+    xor ah, ah
+    push ax
+    mov al, [brick_rows + si]
+    xor ah, ah
+    push ax
+    call erase_brick_at
+    pop si
+    
+    ; Update score based on row
+    push ax
+    push bx
+    push cx
+    
+    mov ax, si
+    mov cl, 3
+    shr ax, cl ; Divide by 8 to get row (0-3)
+    
+    cmp ax, 0
+    je score_40
+    cmp ax, 1
+    je score_30
+    cmp ax, 2
+    je score_20
+    jmp score_10
+    
+score_40:
+    mov ax, 40
+    jmp add_score
+score_30:
+    mov ax, 30
+    jmp add_score
+score_20:
+    mov ax, 20
+    jmp add_score
+score_10:
+    mov ax, 10
+    
+add_score:
+    ; Apply multiplier
+    mov bl, [score_multiplier]
+    mul bl
+    add [score], ax
+    call update_hud
+    
+    pop cx
+    pop bx
+    pop ax
+    
+    ; Spawn Powerup Chance
+    push ax
+    in al, 0x40
+    and al, 0x07 ; 1/8 chance
+    cmp al, 0
+    jne no_powerup_spawn
+    
+    mov al, [powerup_active]
+    cmp al, 0
+    jne no_powerup_spawn
+    
+    mov byte [powerup_active], 1
+    mov al, [brick_rows + si]
+    mov [powerup_row], al
+    mov al, [brick_cols + si]
+    mov [powerup_col], al
+    
+    ; Random type 1 or 2
+    in al, 0x40
+    and al, 1
+    add al, 1
+    mov [powerup_type], al
+    
+no_powerup_spawn:
+    pop ax
+
+    ; Bounce ball
+    neg byte [ball_dy]
+    
+    ; Play sound
+    call sound_brick
+    
+    jmp check_brick_done
+    
+next_brick:
+    inc si
+    dec cx
+    cmp cx, 0
+    je check_brick_done
+    jmp check_brick_loop
+    
+check_brick_done:
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
+
+; Erase brick at position
+erase_brick_at:
+    push bp
+    mov bp, sp
+    push es
+    push ax
+    push bx
+    push cx
+    push di
+    
+    mov ax, 0xb800
+    mov es, ax
+    
+    mov ax, [bp+4]
+    mov bx, 80
+    mul bx
+    add ax, [bp+6]
+    shl ax, 1
+    mov di, ax
+    
+    mov ax, 0x0720
+    mov cx, 8
+    
+erase_brick_loop:
+    mov [es:di], ax
+    add di, 2
+    loop erase_brick_loop
+    
+    pop di
+    pop cx
+    pop bx
+    pop ax
+    pop es
+    pop bp
+    ret 4
+
+; Check if all bricks are destroyed
+check_win:
+    push ax
+    push cx
+    push si
+    
+    mov si, 0
+    mov cx, 32
+    
+check_win_loop:
+    mov al, [bricks + si]
+    cmp al, 1
+    je not_win
+    inc si
+    loop check_win_loop
+    
+    ; All bricks destroyed - Level Complete
+    inc byte [level]
+    cmp byte [level], 4
+    je real_win
+    
+    ; Next Level
+    call next_level_setup
+    pop si
+    pop cx
+    pop ax
+    xor al, al ; Not game over yet
+    ret
+    
+real_win:
+    mov byte [game_running], 0
+    pop si
+    pop cx
+    pop ax
+    mov al, 1
+    ret
+    
+not_win:
+    pop si
+    pop cx
+    pop ax
+    xor al, al
+    ret
+
+; Move ball
+move_ball:
+    push ax
+    push bx
+    
+    call erase_ball
+    
+    ; Update position
+    mov al, [ball_dx]
+    add [ball_col], al
+    
+    mov al, [ball_dy]
+    add [ball_row], al
+    
+    ; Check top wall collision
+    mov al, [ball_row]
+    cmp al, 1
+    jg check_side_walls
+    mov byte [ball_row], 1
+    neg byte [ball_dy]
+    
+check_side_walls:
+    ; Check left wall
+    mov al, [ball_col]
+    cmp al, 3
+    jg check_right_wall
+    mov byte [ball_col], 3
+    neg byte [ball_dx]
+    
+check_right_wall:
+    mov al, [ball_col]
+    cmp al, 76
+    jl check_paddle_collision
+    mov byte [ball_col], 76
+    neg byte [ball_dx]
+    
+check_paddle_collision:
+    mov al, [ball_row]
+    mov bl, [paddle_row]
+    cmp al, bl
+    jne check_brick_collision_move
+    
+    mov al, [ball_col]
+    mov bl, [paddle_col]
+    
+    cmp al, bl
+    jl check_brick_collision_move
+    
+    add bl, [paddle_length]
+    cmp al, bl
+    jg check_brick_collision_move
+    
+    ; Ball hit paddle
+    neg byte [ball_dy]
+    dec byte [ball_row]
+    call sound_paddle
+    
+    ; Calculate bounce angle based on hit position
+    mov al, [ball_col]
+    sub al, [paddle_col]
+    mov bl, [paddle_length]
+    shr bl, 1
+    
+    cmp al, bl
+    jl bounce_left
+    je bounce_straight
+    
+bounce_right:
+    mov byte [ball_dx], 1
+    jmp check_brick_collision_move
+    
+bounce_left:
+    mov byte [ball_dx], -1
+    jmp check_brick_collision_move
+    
+bounce_straight:
+    ; Keep current horizontal direction
+    
+check_brick_collision_move:
+    call check_brick_collision
+    
+    ; Check if ball fell below paddle
+    mov al, [ball_row]
+    cmp al, 23
+    jl draw_ball_move
+    
+    ; Lost a life
+    dec byte [lives]
+    call sound_lose_life
+    call update_hud
+    
+    mov al, [lives]
+    cmp al, 0
+    je game_over_move
+    
+    ; Reset ball position
+    mov byte [ball_row], 15
+    mov byte [ball_col], 40
+    mov byte [ball_dx], 1
+    mov byte [ball_dy], 1
+    
+    ; Reset Powerups
+    mov byte [powerup_active], 0
+    mov byte [paddle_length], 10
+    mov byte [score_multiplier], 1
+    
+    ; Small delay
+    mov cx, 0xFFFF
+reset_delay:
+    push cx
+    mov cx, 100
+reset_inner:
+    loop reset_inner
+    pop cx
+    loop reset_delay
+    
+draw_ball_move:
+    call draw_ball
+    
+    pop bx
+    pop ax
+    ret
+    
+game_over_move:
+    mov byte [game_running], 0
+    pop bx
+    pop ax
+    ret
+
+; Powerup Functions
+update_powerups:
+    cmp byte [powerup_active], 0
+    je update_powerup_done
+    
+    ; Erase old position
+    call erase_powerup
+    
+    ; Move down
+    inc byte [powerup_row]
+    
+    ; Check collision with paddle
+    mov al, [powerup_row]
+    cmp al, [paddle_row]
+    jne check_powerup_bottom
+    
+    mov al, [powerup_col]
+    mov bl, [paddle_col]
+    cmp al, bl
+    jl check_powerup_bottom
+    
+    add bl, [paddle_length]
+    cmp al, bl
+    jg check_powerup_bottom
+    
+    ; Caught!
+    call apply_powerup
+    mov byte [powerup_active], 0
+    ret
+    
+check_powerup_bottom:
+    cmp byte [powerup_row], 23
+    jge remove_powerup
+    
+    ; Draw new position
+    call draw_powerup
+    ret
+    
+remove_powerup:
+    mov byte [powerup_active], 0
+    ret
+    
+update_powerup_done:
+    ret
+
+apply_powerup:
+    cmp byte [powerup_type], 1
+    je powerup_paddle
+    cmp byte [powerup_type], 2
+    je powerup_score
+    ret
+    
+powerup_paddle:
+    mov byte [paddle_length], 15
+    ret
+    
+powerup_score:
+    mov byte [score_multiplier], 2
+    ret
+
+draw_powerup:
+    push es
+    push ax
+    push bx
+    push di
+    mov ax, 0xb800
+    mov es, ax
+    mov al, [powerup_row]
+    xor ah, ah
+    mov bl, 80
+    mul bl
+    mov bx, ax
+    mov al, [powerup_col]
+    xor ah, ah
+    add bx, ax
+    shl bx, 1
+    mov di, bx
+    
+    mov al, 'P'
+    mov ah, 0x0D ; Pink
+    mov [es:di], ax
+    pop di
+    pop bx
+    pop ax
+    pop es
+    ret
+
+erase_powerup:
+    push es
+    push ax
+    push bx
+    push di
+    mov ax, 0xb800
+    mov es, ax
+    mov al, [powerup_row]
+    xor ah, ah
+    mov bl, 80
+    mul bl
+    mov bx, ax
+    mov al, [powerup_col]
+    xor ah, ah
+    add bx, ax
+    shl bx, 1
+    mov di, bx
+    
+    mov ax, 0x0720
+    mov [es:di], ax
+    pop di
+    pop bx
+    pop ax
+    pop es
+    ret
+
+next_level_setup:
+    push ax
+    push cx
+    push di
+    
+    ; Reset bricks
+    mov di, bricks
+    mov cx, 32
+    mov al, 1
+    rep stosb
+    
+    ; Increase speed (decrease delay)
+    sub word [ball_speed_delay], 0x2000
+    
+    ; Reset ball/paddle
+    mov byte [ball_row], 15
+    mov byte [ball_col], 40
+    mov byte [ball_dx], 1
+    mov byte [ball_dy], 1
+    mov byte [paddle_col], 36
+    
+    ; Reset Powerups
+    mov byte [powerup_active], 0
+    mov byte [paddle_length], 10
+    mov byte [score_multiplier], 1
+    
+    call clrscr
+    call draw_border
+    call draw_hud
+    call update_hud
+    call draw_all_bricks
+    call draw_paddle
+    call draw_ball
+    
+    pop di
+    pop cx
+    pop ax
+    ret
+
+; Keyboard interrupt handler
+kbisr:
+    push ax
+    push bx
+    
+    in al, 0x60
+    
+    cmp al, 0x4B
+    je move_left
+    cmp al, 0x4D
+    je move_right
+    jmp kbisr_end
+    
+move_left:
+    mov bl, [paddle_col]
+    cmp bl, 3
+    jle kbisr_end
+    call erase_paddle
+    dec byte [paddle_col]
+    call draw_paddle
+    jmp kbisr_end
+    
+move_right:
+    mov bl, [paddle_col]
+    add bl, [paddle_length]
+    cmp bl, 77
+    jge kbisr_end
+    call erase_paddle
+    inc byte [paddle_col]
+    call draw_paddle
+    
+kbisr_end:
+    mov al, 0x20
+    out 0x20, al
+    
+    pop bx
+    pop ax
+    iret
+
+; Hook keyboard interrupt
+hook_keyboard:
+    push es
+    push ax
+    push bx
+    
+    xor ax, ax
+    mov es, ax
+    mov ax, [es:9*4]
+    mov [oldisr], ax
+    mov ax, [es:9*4+2]
+    mov [oldisr+2], ax
+    
+    cli
+    mov word [es:9*4], kbisr
+    mov [es:9*4+2], cs
+    sti
+    
+    pop bx
+    pop ax
+    pop es
+    ret
+
+; Unhook keyboard interrupt
+unhook_keyboard:
+    push es
+    push ax
+    
+    xor ax, ax
+    mov es, ax
+    
+    cli
+    mov ax, [oldisr]
+    mov [es:9*4], ax
+    mov ax, [oldisr+2]
+    mov [es:9*4+2], ax
+    sti
+    
+    pop ax
+    pop es
+    ret
+
+waitkey:
+    mov ah, 0
+    int 16h
+    ret
+
+; Display game over screen
+gameover:
+    call clrscr
+    call unhook_keyboard
+    call draw_bg_pattern
+    mov ax, end_art
+    push ax
+    call printpattern
+    mov dh, 12
+    mov dl, 20
+    mov bl, 0x0F
+    mov si, endmsg
+    call printstr_at
+    call waitkey
+    ret
+
+; Display win screen
+youwin:
+    call unhook_keyboard
+    call draw_bg_pattern
+    mov byte [start_row], 8
+    mov ax, win_art
+    push ax
+    call printpattern
+    mov byte [start_row], 2
+    mov dh, 18
+    mov dl, 20
+    mov bl, 0x0E
+    mov si, winmsg
+    call printstr_at
+    
+    ; Print Score
+    mov ax, [score]
+    mov bx, 10
+    mov cx, 0
+convert_score_win:
+    xor dx, dx
+    div bx
+    push dx
+    inc cx
+    test ax, ax
+    jnz convert_score_win
+    
+print_score_win_loop:
+    pop ax
+    add al, '0'
+    mov ah, 0x0E
+    push cx
+    push bx
+    mov bh, 0
+    int 10h
+    pop bx
+    pop cx
+    loop print_score_win_loop
+    
+    call waitkey
+    ret
+
+mainmenu:
+    call clrscr
+    call draw_bg_pattern
+    mov ax, art
+    push ax
+    call printpattern
+    mov dh, 12
+    mov dl, 14
+    mov bl, 0x0F
+    mov si, menu_title
+    call printstr_at
+    mov dh, 14
+    mov dl, 14
+    mov bl, 0x06
+    mov si, menu_opt1
+    call printstr_at
+    mov dh, 16
+    mov dl, 14
+    mov bl, 0x08
+    mov si, menu_opt2
+    call printstr_at
+    mov dh, 18
+    mov dl, 14
+    mov bl, 0x07
+    mov si, menu_opt3
+    call printstr_at
+    mov ah, 0
+    int 16h
+    cmp al, '1'
+    je startgame
+    cmp al, '2'
+    je showrules1
+    cmp al, '3'
+    je exitgame1
+    jmp mainmenu
+
+    showrules1:
+    jmp showrules
+
+    exitgame1:
+    jmp exitgame
+
+startgame:
+    ; Reset game variables
+    mov byte [lives], 3
+    mov word [score], 0
+    mov byte [ball_row], 15
+    mov byte [ball_col], 40
+    mov byte [ball_dx], 1
+    mov byte [ball_dy], 1
+    mov byte [paddle_col], 36
+    mov byte [game_running], 1
+    
+    ; Reset new variables
+    mov byte [level], 1
+    mov word [ball_speed_delay], 0xFFFF
+    mov byte [powerup_active], 0
+    mov byte [score_multiplier], 1
+    mov byte [paddle_length], 10
+    
+    ; Reset all bricks
+    push di
+    mov di, bricks
+    mov cx, 32
+    mov al, 1
+reset_bricks:
+    mov [di], al
+    inc di
+    loop reset_bricks
+    pop di
+    
+    call clrscr
+    call draw_border
+    call draw_hud
+    call update_hud
+    call draw_all_bricks
+    
+    call hook_keyboard
+    call hide_cursor
+    
+    call draw_paddle
+    call draw_ball
+    
+    ; Main game loop
+game_loop:
+    ; Check if game is still running
+    mov al, [game_running]
+    cmp al, 0
+    je end_game_loop
+    
+    ; Move ball
+    call move_ball
+    
+    ; Update Powerups
+    call update_powerups
+    
+    ; Check for win
+    call check_win
+    cmp al, 1
+    je win_game
+    
+    ; Delay for ball speed
+    mov cx, [ball_speed_delay]
+game_delay:
+    push cx
+    mov cx, 1
+game_inner_delay:
+    loop game_inner_delay
+    pop cx
+    loop game_delay
+    
+    jmp game_loop
+    
+win_game:
+    call youwin
+    jmp mainmenu
+    
+end_game_loop:
+    ; Check if lives are zero (game over) or all bricks destroyed (win)
+    mov al, [lives]
+    cmp al, 0
+    je lost_game
+    
+    call youwin
+    jmp mainmenu
+    
+lost_game:
+    call save_highscore
+    call gameover
+    jmp mainmenu
+
+showrules:
+    call draw_bg_pattern
+    mov dh, 4
+    mov dl, 15
+    mov bl, 0x0F
+    mov si, rules_title
+    call printstr_at
+    mov dh, 6
+    mov dl, 12
+    mov bl, 0x06
+    mov si, rule1
+    call printstr_at
+    mov dh, 8
+    mov dl, 12
+    mov bl, 0x08
+    mov si, rule2
+    call printstr_at
+    mov dh, 10
+    mov dl, 12
+    mov bl, 0x07
+    mov si, rule3
+    call printstr_at
+    mov dh, 12
+    mov dl, 12
+    mov bl, 0x06
+    mov si, rule4
+    call printstr_at
+    mov dh, 14
+    mov dl, 12
+    mov bl, 0x08
+    mov si, rule5
+    call printstr_at
+    mov dh, 16
+    mov dl, 12
+    mov bl, 0x07
+    mov si, rule6
+    call printstr_at
+    mov dh, 18
+    mov dl, 12
+    mov bl, 0x0F
+    mov si, rule8
+    call printstr_at
+    call waitkey
+    jmp mainmenu
+
+exitgame:
+    call clrscr
+    call draw_bg_pattern
+    mov dh, 12
+    mov dl, 18
+    mov bl, 0x08
+    mov si, exitmsg
+    call printstr_at
+    call waitkey
+    call gameover
+    
+    call unhook_keyboard
+    call show_cursor
+    
+    mov ax, 4C00h
+    int 21h
+
+start:
+    call load_highscore
+    call mainmenu
+
+; Cursor functions
+hide_cursor:
+    push ax
+    push cx
+    mov ah, 01h
+    mov ch, 0x20
+    int 10h
+    pop cx
+    pop ax
+    ret
+
+show_cursor:
+    push ax
+    push cx
+    mov ah, 01h
+    mov cx, 0607h
+    int 10h
+    pop cx
+    pop ax
+    ret
+
+; File I/O Functions
+load_highscore:
+    push ax
+    push bx
+    push cx
+    push dx
+    
+    ; Open file
+    mov ah, 3Dh
+    mov al, 0 ; Read only
+    mov dx, highscore_file
+    int 21h
+    jc load_hs_error ; If error (file doesn't exist), skip
+    
+    mov [file_handle], ax
+    
+    ; Read file
+    mov bx, [file_handle]
+    mov cx, 2
+    mov dx, highscore
+    mov ah, 3Fh
+    int 21h
+    
+    ; Close file
+    mov ah, 3Eh
+    mov bx, [file_handle]
+    int 21h
+    
+load_hs_error:
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
+
+save_highscore:
+    push ax
+    push bx
+    push cx
+    push dx
+    
+    mov ax, [score]
+    cmp ax, [highscore]
+    jbe save_hs_skip
+    
+    mov [highscore], ax
+    
+    ; Create/Open file
+    mov ah, 3Ch
+    mov cx, 0
+    mov dx, highscore_file
+    int 21h
+    jc save_hs_skip
+    
+    mov [file_handle], ax
+    
+    ; Write file
+    mov bx, [file_handle]
+    mov cx, 2
+    mov dx, highscore
+    mov ah, 40h
+    int 21h
+    
+    ; Close file
+    mov ah, 3Eh
+    mov bx, [file_handle]
+    int 21h
+    
+save_hs_skip:
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
